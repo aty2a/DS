@@ -6,6 +6,10 @@ try:
 except ImportError:
     from utils import load_json
 
+# Thresholds used to classify days
+HOT_THRESHOLD = 30      # °C
+WINDY_THRESHOLD = 15    # km/h
+
 
 def summarize_weather_data(data: List[Dict[str, any]]) -> Dict[str, float]:
     """
@@ -17,7 +21,29 @@ def summarize_weather_data(data: List[Dict[str, any]]) -> Dict[str, float]:
     Returns:
         dict: A summary of the key metrics across all days.
     """
-    pass
+    if not data:
+        return {
+            "average_max_temp": 0.0,
+            "average_min_temp": 0.0,
+            "total_precipitation": 0.0,
+            "average_wind_speed": 0.0,
+            "average_humidity": 0.0,
+            "hot_days": 0,
+            "windy_days": 0,
+            "rainy_days": 0,
+        }
+
+    n = len(data)
+    return {
+        "average_max_temp": sum(d["max_temperature"] for d in data) / n,
+        "average_min_temp": sum(d["min_temperature"] for d in data) / n,
+        "total_precipitation": sum(d["precipitation"] for d in data),
+        "average_wind_speed": sum(d["wind_speed"] for d in data) / n,
+        "average_humidity": sum(d["humidity"] for d in data) / n,
+        "hot_days": sum(1 for d in data if d["max_temperature"] > HOT_THRESHOLD),
+        "windy_days": sum(1 for d in data if d["wind_speed"] > WINDY_THRESHOLD),
+        "rainy_days": sum(1 for d in data if d["precipitation"] > 0),
+    }
 
 
 def export_to_csv(data: List[Dict[str, any]], file: Union[str, TextIO]) -> None:
@@ -37,7 +63,30 @@ def export_to_csv(data: List[Dict[str, any]], file: Union[str, TextIO]) -> None:
         Args:
             writer (csv.DictWriter): The CSV writer object.
         """
-        pass
+        for day in data:
+            writer.writerow({
+                "Date": day["date"],
+                "Max Temperature": day["max_temperature"],
+                "Min Temperature": day["min_temperature"],
+                "Precipitation": day["precipitation"],
+                "Wind Speed": day["wind_speed"],
+                "Humidity": day["humidity"],
+                "Weather Description": day["weather_description"],
+                "Is Hot Day": day["max_temperature"] > HOT_THRESHOLD,
+                "Is Windy Day": day["wind_speed"] > WINDY_THRESHOLD,
+                "Is Rainy Day": day["precipitation"] > 0,
+            })
+
+    if isinstance(file, str):
+        with open(file, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=headers)
+            writer.writeheader()
+            write_data(writer)
+    else:
+        # File-like object (e.g. StringIO): write to it but do not close it.
+        writer = csv.DictWriter(file, fieldnames=headers)
+        writer.writeheader()
+        write_data(writer)
 
 
 if __name__ == "__main__":

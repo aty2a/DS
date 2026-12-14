@@ -17,7 +17,23 @@ def parse_weather_xml(xml_file: str) -> List[Dict[str, any]]:
         FileNotFoundError: If the XML file does not exist.
         ET.ParseError: If the XML file is malformed.
     """
-    pass
+    with open(xml_file, "r", encoding="utf-8") as f:
+        tree = ET.parse(f)
+    root = tree.getroot()
+
+    def to_number(text: str):
+        value = float(text.strip())
+        return int(value) if value.is_integer() and "." not in text else value
+
+    result = []
+    for day in root.findall("day"):
+        result.append({
+            "date": day.findtext("date", default="").strip(),
+            "temperature": float(day.findtext("temperature").strip()),
+            "humidity": to_number(day.findtext("humidity")),
+            "precipitation": float(day.findtext("precipitation").strip()),
+        })
+    return result
 
 
 def save_to_csv(data: List[Dict[str, any]], filename: str = "parsed_weather_data.csv") -> None:
@@ -31,7 +47,16 @@ def save_to_csv(data: List[Dict[str, any]], filename: str = "parsed_weather_data
     Raises:
         IOError: If there is an error writing to the file.
     """
-    pass
+    headers = ["Date", "Temperature", "Humidity", "Precipitation"]
+    try:
+        with open(filename, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(headers)
+            for row in data:
+                writer.writerow([row["date"], row["temperature"],
+                                 row["humidity"], row["precipitation"]])
+    except OSError as e:
+        raise IOError(f"Error writing to file '{filename}': {e}")
 
 
 if __name__ == "__main__":

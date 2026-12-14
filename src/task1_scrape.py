@@ -1,3 +1,4 @@
+import re
 import requests
 from bs4 import BeautifulSoup
 from typing import Dict
@@ -22,7 +23,11 @@ def fetch_wikipedia_page(url: str) -> str:
         requests.HTTPError: If the HTTP request returned an unsuccessful status code.
         requests.RequestException: If there was a network error.
     """
-    pass
+    # Wikipedia may reject requests without a descriptive User-Agent.
+    headers = {"User-Agent": "DS-Lab-1/1.0 (educational web scraping assignment)"}
+    response = requests.get(url, headers=headers, timeout=10)
+    response.raise_for_status()
+    return response.text
 
 
 def extract_title(soup: BeautifulSoup) -> str:
@@ -35,7 +40,10 @@ def extract_title(soup: BeautifulSoup) -> str:
     Returns:
         str: The title of the page.
     """
-    pass
+    heading = soup.find("h1", id="firstHeading")
+    if heading is None:
+        raise ValueError("Could not find the page title (h1#firstHeading).")
+    return heading.get_text(strip=True)
 
 
 def extract_first_sentence(soup: BeautifulSoup) -> str:
@@ -48,7 +56,19 @@ def extract_first_sentence(soup: BeautifulSoup) -> str:
     Returns:
         str: The first sentence of the first paragraph.
     """
-    pass
+    for paragraph in soup.find_all("p"):
+        text = paragraph.get_text()
+        # Remove citation markers such as [1] or [citation needed]
+        text = re.sub(r"\[[^\]]*\]", "", text)
+        # Normalize whitespace (including non-breaking spaces)
+        text = re.sub(r"\s+", " ", text).strip()
+        if not text:
+            # Wikipedia often has an empty first <p>; skip it.
+            continue
+        # Split at end of sentence: . ! or ? followed by whitespace and a capital letter
+        sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", text, maxsplit=1)
+        return sentences[0].strip()
+    raise ValueError("Could not find a non-empty paragraph on the page.")
 
 
 if __name__ == "__main__":
